@@ -6,12 +6,13 @@ functions:
 * ``diagnose(target_file_path, poe_evidence, failed_feedback=None) -> dict``
   Reads the target source file, verified PoE evidence, and any prior failed
   patch traceback / Gate 2 regression feedback, then asks OpenAI for a
-  structured diagnosis. Transient API failures (timeouts, connection errors,
+  structured diagnosis (through Future AGI Model Hub when ``FI_MODEL`` is
+  set, otherwise OpenAI). Transient API failures (timeouts, connection errors,
   rate limits, 5xx) are retried at most twice (3 attempts total); an
   unrecoverable failure raises ``BlueAgentError("ABORTED_AGENT_ERROR")``.
 
 * ``patch(target_repo_path, target_file_path, diagnosis, reload_cmd=None) -> dict``
-  Asks OpenAI for a complete, minimal patched version of the target file,
+  Asks the configured model backend for a complete, minimal patched version of the target file,
   writes it to the sandbox repo, and returns::
 
       {"diff": "<git diff>", "changed_files": [...], "status": "PATCHED" | "SYNTAX_ERROR" | "CRASH", ...}
@@ -41,6 +42,7 @@ from typing import Any
 from dotenv import load_dotenv
 from opentelemetry.trace import Status, StatusCode
 
+from agents.llm_backend import fi_model, futureagi_chat_completion
 from telemetry.tracing import fsm_span, set_span_attributes
 
 logger = logging.getLogger(__name__)
@@ -237,11 +239,13 @@ class BlueAgent:
         if max_retries < 0:
             raise ValueError("max_retries must be >= 0")
         self.tracer = tracer
-        self.model = model
+        env_model = fi_model() if client is None else None
+        self.model = env_model if model == MODEL and env_model else model
         self.max_retries = max_retries
         self.retry_delay = max(0.0, float(retry_delay))
         self.reload_timeout = reload_timeout
         self._client = client
+        self._use_futureagi = client is None and env_model is not None
 
     # --------------------------------------------------------------- OpenAI
     def _get_client(self) -> Any:
@@ -256,6 +260,10 @@ class BlueAgent:
         return self._client
 
     def _create_completion(self, messages: list[dict[str, str]]) -> str:
+        if self._use_futureagi:
+            return futureagi_chat_completion(
+                messages, model=self.model, temperature=0
+            )
         client = self._get_client()
         response = client.chat.completions.create(
             model=self.model,
@@ -344,6 +352,9 @@ class BlueAgent:
                 "blue.step": "diagnose",
                 "target.file": str(path),
                 "blue.model": self.model,
+                "blue.model_provider": (
+                    "futureagi" if self._use_futureagi else "openai"
+                ),
             },
         ) as span:
             try:
@@ -505,6 +516,9 @@ class BlueAgent:
                 "target.repo": str(target_repo_path),
                 "target.file": str(target_file_path),
                 "blue.model": self.model,
+                "blue.model_provider": (
+                    "futureagi" if self._use_futureagi else "openai"
+                ),
             },
         ) as span:
             repo_root, target_path, git_root, rel_path = self._resolve_patch_paths(

@@ -1,7 +1,7 @@
 """Turn 1 verification suite: scaffold, TraceAI, Analyzer, Red, Blue.
 
-Runs fully offline: OpenAI calls are replaced with fakes and no Future AGI
-credentials are needed (telemetry tests monkeypatch env loading).
+Runs fully offline: OpenAI and Future AGI Model Hub calls are replaced with
+fakes and no credentials are needed (telemetry tests monkeypatch env loading).
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-from agents import analyzer, blue_agent, red_agent
+from agents import analyzer, blue_agent, llm_backend, red_agent
 from agents.analyzer import VALID_TIERS, AnalyzerAbortError, analyze_target
 from agents.blue_agent import BlueAgent, BlueAgentError
 from agents.red_agent import RedAgent, canonical_fingerprint
@@ -1032,6 +1032,139 @@ def test_blue_patch_rejects_path_outside_repo_without_calling_api(tmp_path):
 
     assert outside.read_text(encoding="utf-8") == "x = 1\n"
     assert fake.calls == []
+
+
+# ==========================================================================
+# 5b. Future AGI Model Hub backend (offline fakes)
+# ==========================================================================
+def test_fi_model_env_selection(monkeypatch):
+    monkeypatch.setattr(llm_backend, "_load_env", lambda: None)
+    monkeypatch.delenv("FI_MODEL", raising=False)
+    assert llm_backend.fi_model() is None
+    assert llm_backend.is_futureagi_model() is False
+    assert llm_backend.resolve_model("gpt-4.1-mini") == "gpt-4.1-mini"
+
+    monkeypatch.setenv("FI_MODEL", "groq/openai/gpt-oss-120b")
+    assert llm_backend.fi_model() == "groq/openai/gpt-oss-120b"
+    assert llm_backend.is_futureagi_model() is True
+    assert llm_backend.resolve_model("gpt-4.1-mini") == "groq/openai/gpt-oss-120b"
+
+
+def test_futureagi_chat_completion_creates_runs_polls_and_deletes(monkeypatch):
+    monkeypatch.setattr(llm_backend, "_load_env", lambda: None)
+    monkeypatch.setenv("FI_API_KEY", "test-fi-key")
+    monkeypatch.setenv("FI_SECRET_KEY", "test-fi-secret")
+    calls: list[tuple[str, str, Any]] = []
+
+    def fake_request(method, url, *, headers, payload=None, timeout=30.0):
+        assert headers["X-Api-Key"] == "test-fi-key"
+        assert headers["X-Secret-Key"] == "test-fi-secret"
+        calls.append((method, url, payload))
+        if method == "POST" and url.endswith("/create-draft/"):
+            return 200, {"status": True, "result": {"id": "tpl-123", "template_version": "v1"}}
+        if method == "POST" and url.endswith("/run_template/"):
+            return 200, {"status": True, "result": {"template_id": "tpl-123"}}
+        if method == "GET" and "get-run-status" in url:
+            return 200, {
+                "status": True,
+                "result": {
+                    "status": "completed",
+                    "executions_result": {"output": ['{"ok": true}']},
+                },
+            }
+        if method == "DELETE":
+            return 204, {}
+        raise AssertionError(f"unexpected request: {method} {url}")
+
+    monkeypatch.setattr(llm_backend, "_request_json", fake_request)
+    output = llm_backend.futureagi_chat_completion(
+        [
+            {"role": "system", "content": "be terse"},
+            {"role": "user", "content": "return json"},
+        ],
+        model="groq/openai/gpt-oss-120b",
+    )
+    assert output == '{"ok": true}'
+
+    methods = [call[0] for call in calls]
+    assert methods == ["POST", "POST", "GET", "DELETE"]
+    assert "tpl-123" in calls[1][1] and "run_template" in calls[1][1]
+    assert "template_version=v1" in calls[2][1]
+    assert calls[3][1].endswith("/model-hub/prompt-templates/tpl-123/")
+    create_payload = calls[0][2]
+    run_payload = calls[1][2]
+    config = create_payload["prompt_config"][0]
+    assert config["configuration"]["model"] == "groq/openai/gpt-oss-120b"
+    assert config["configuration"]["temperature"] == 0
+    assert config["messages"][0]["content"] == [{"type": "text", "text": "be terse"}]
+    assert run_payload["is_run"] is True and run_payload["is_sdk"] is True
+
+
+def test_futureagi_chat_completion_raises_and_cleans_up_on_failed_run(monkeypatch):
+    monkeypatch.setattr(llm_backend, "_load_env", lambda: None)
+    monkeypatch.setenv("FI_API_KEY", "test-fi-key")
+    monkeypatch.setenv("FI_SECRET_KEY", "test-fi-secret")
+    methods: list[str] = []
+
+    def fake_request(method, url, *, headers, payload=None, timeout=30.0):
+        methods.append(method)
+        if method == "POST" and url.endswith("/create-draft/"):
+            return 200, {"status": True, "result": {"id": "tpl-9", "template_version": "v1"}}
+        if method == "POST" and url.endswith("/run_template/"):
+            return 200, {"status": True, "result": {}}
+        if method == "GET":
+            return 200, {
+                "status": True,
+                "result": {
+                    "status": "failed",
+                    "error_message": "Model 'bad/model' is not available in the current model catalog.",
+                },
+            }
+        if method == "DELETE":
+            return 204, {}
+        raise AssertionError(f"unexpected request: {method} {url}")
+
+    monkeypatch.setattr(llm_backend, "_request_json", fake_request)
+    with pytest.raises(llm_backend.FutureAIModelError) as excinfo:
+        llm_backend.futureagi_chat_completion(
+            [{"role": "user", "content": "hi"}], model="bad/model"
+        )
+    assert "not available" in str(excinfo.value)
+    assert excinfo.value.status_code == 400
+    assert methods == ["POST", "POST", "GET", "DELETE"]
+
+
+def test_analyzer_and_blue_route_to_futureagi_when_fi_model_is_set(monkeypatch, tmp_path):
+    monkeypatch.setattr(llm_backend, "_load_env", lambda: None)
+    monkeypatch.setenv("FI_MODEL", "groq/openai/gpt-oss-120b")
+
+    seen: list[str] = []
+
+    def fake_analyzer_model(messages, *, model, temperature=0):
+        seen.append(model)
+        return json.dumps({"tier_string": "Start Tier: Easy Risk", "rationale": {"summary": "ok"}})
+
+    monkeypatch.setattr(analyzer, "futureagi_chat_completion", fake_analyzer_model)
+    assert analyzer._call_analyzer_model(
+        [{"role": "user", "content": "x"}]
+    ) == json.dumps({"tier_string": "Start Tier: Easy Risk", "rationale": {"summary": "ok"}})
+    assert seen == ["groq/openai/gpt-oss-120b"]
+
+    target = tmp_path / "main.py"
+    target.write_text("def ping(host):\n    return run(host)\n", encoding="utf-8")
+
+    def fake_blue_model(messages, *, model, temperature=0):
+        seen.append(model)
+        return json.dumps(DIAGNOSIS_JSON)
+
+    monkeypatch.setattr(blue_agent, "futureagi_chat_completion", fake_blue_model)
+    agent = BlueAgent(retry_delay=0)
+    assert agent.model == "groq/openai/gpt-oss-120b"
+    assert agent._use_futureagi is True
+    diagnosis = agent.diagnose(str(target), {"canary": "CANARY{ping}"})
+    assert diagnosis["model"] == "groq/openai/gpt-oss-120b"
+    assert diagnosis["root_cause"] == DIAGNOSIS_JSON["root_cause"]
+    assert seen[-1] == "groq/openai/gpt-oss-120b"
 
 
 # ==========================================================================

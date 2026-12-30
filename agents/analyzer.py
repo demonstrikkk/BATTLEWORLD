@@ -28,6 +28,7 @@ from dotenv import load_dotenv
 from opentelemetry import trace
 from opentelemetry.trace import Status, StatusCode
 
+from agents.llm_backend import fi_model, futureagi_chat_completion, resolve_model
 from telemetry.tracing import log_analyzer_rationale, set_span_attributes
 
 logger = logging.getLogger(__name__)
@@ -354,16 +355,22 @@ def _validate_classification(parsed: dict[str, Any] | None) -> tuple[str | None,
 
 
 def _call_analyzer_model(messages: list[dict[str, str]]) -> str:
-    """Call OpenAI Chat Completions in JSON mode and return the raw text.
+    """Call the configured model backend and return the raw text.
 
+    ``FI_MODEL`` routes through Future AGI Model Hub using ``FI_API_KEY`` and
+    ``FI_SECRET_KEY``; otherwise the OpenAI Chat Completions SDK is used.
     Kept as a module-level function so tests can substitute a fake model.
     """
+    load_dotenv(PROJECT_ROOT / ".env", override=False)
+    model = resolve_model(MODEL)
+    if fi_model():
+        return futureagi_chat_completion(messages, model=model, temperature=0)
+
     from openai import OpenAI
 
-    load_dotenv(PROJECT_ROOT / ".env", override=False)
     client = OpenAI(timeout=60.0, max_retries=0)
     response = client.chat.completions.create(
-        model=MODEL,
+        model=model,
         messages=messages,
         response_format={"type": "json_object"},
         temperature=0,
@@ -394,7 +401,8 @@ def analyze_target(
 
     1. Inspect repo files, routes, auth middleware hints, dependencies, and
        optional ``semgrep_findings``.
-    2. Ask OpenAI for ``{"tier_string": ..., "rationale": {...}}``.
+    2. Ask the configured model backend (Future AGI Model Hub when ``FI_MODEL``
+       is set, otherwise OpenAI) for ``{"tier_string": ..., "rationale": {...}}``.
     3. Write the full ``rationale`` to the TraceAI span (Audit Channel only).
     4. Validate the tier is exactly four words and in ``VALID_TIERS``; retry
        once with a strict format correction, else raise
@@ -408,6 +416,7 @@ def analyze_target(
     findings = _sanitize_semgrep(semgrep_findings)
     base_messages = _build_messages(snapshot, findings)
     tracer_obj = tracer if tracer is not None else trace.get_tracer(__name__)
+    active_model = resolve_model(MODEL)
 
     with tracer_obj.start_as_current_span(SPAN_NAME) as span:
         set_span_attributes(
@@ -415,7 +424,8 @@ def analyze_target(
             {
                 "agent.name": AGENT_NAME,
                 "agent.role": "analyzer",
-                "analyzer.model": MODEL,
+                "analyzer.model": active_model,
+                "analyzer.model_provider": "futureagi" if fi_model() else "openai",
                 "repo.file_count": len(snapshot["files"]),
                 "repo.route_count": len(snapshot["routes"]),
                 "repo.auth_indicator_count": len(snapshot["auth_indicators"]),
