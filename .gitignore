@@ -1,0 +1,19 @@
+# Secrets - never commit
+.env
+.env.*
+!.env.example
+
+# Local hackathon briefs (future-agi.md contains real API credentials)
+future-agi.md
+team_work_distribution_8_day_sprint_plan.md
+*.pdf
+
+# Runtime state and local databases
+state/*.json
+*.db
+
+# Python caches and virtual environments
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
