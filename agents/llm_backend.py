@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import time
 import uuid
 from collections.abc import Mapping
@@ -34,7 +35,12 @@ DEFAULT_BASE_URL = "https://api.futureagi.com"
 DEFAULT_MAX_TOKENS = 16384
 DEFAULT_TIMEOUT_SECONDS = 30.0
 RUN_TIMEOUT_SECONDS = 120.0
-POLL_INTERVAL_SECONDS = 1.0
+POLL_INTERVAL_SECONDS = 1.5
+POLL_BACKOFF_FACTOR = 1.5
+MAX_POLL_INTERVAL_SECONDS = 5.0
+MAX_RATE_LIMIT_RETRIES = 2
+DEFAULT_RATE_LIMIT_WAIT_SECONDS = 5.0
+MAX_RATE_LIMIT_WAIT_SECONDS = 30.0
 
 _TERMINAL_SUCCESS = {"completed", "success", "succeeded"}
 _TERMINAL_FAILURE = {"failed", "error", "cancelled", "canceled"}
@@ -90,6 +96,30 @@ def _unwrap_result(payload: Any) -> dict[str, Any]:
     return dict(payload)
 
 
+def _retry_after_seconds(headers: Mapping[str, str] | None, body: str) -> float:
+    """Extract a bounded wait from Retry-After or Future AGI's 429 detail."""
+    raw: Any = None
+    if headers:
+        raw = headers.get("Retry-After") or headers.get("retry-after")
+    delay: float | None = None
+    if raw is not None:
+        try:
+            delay = float(str(raw).strip())
+        except (TypeError, ValueError):
+            delay = None
+    if delay is None:
+        match = re.search(
+            r"(?:expected available in|retry in)\s+(\d+(?:\.\d+)?)\s*(?:seconds?|s)\b",
+            body,
+            flags=re.IGNORECASE,
+        )
+        if match:
+            delay = float(match.group(1))
+    if delay is None:
+        delay = DEFAULT_RATE_LIMIT_WAIT_SECONDS
+    return min(MAX_RATE_LIMIT_WAIT_SECONDS, max(0.0, delay))
+
+
 def _request_json(
     method: str,
     url: str,
@@ -99,25 +129,39 @@ def _request_json(
     timeout: float = DEFAULT_TIMEOUT_SECONDS,
 ) -> tuple[int, Any]:
     data = json.dumps(payload).encode("utf-8") if payload is not None else None
-    req = urlrequest.Request(url, data=data, headers=dict(headers), method=method)
-    try:
-        with urlrequest.urlopen(req, timeout=timeout) as response:
-            raw = response.read()
-            status = int(getattr(response, "status", 200))
-    except urlerror.HTTPError as exc:
+    attempt = 0
+    while True:
+        req = urlrequest.Request(url, data=data, headers=dict(headers), method=method)
         try:
-            body = exc.read().decode("utf-8", errors="replace")
-        except Exception:
-            body = ""
-        raise FutureAIModelError(
-            f"Future AGI API {method} failed ({exc.code}): {body[:500]}",
-            status_code=exc.code,
-        ) from exc
-    except (urlerror.URLError, TimeoutError, OSError) as exc:
-        reason = getattr(exc, "reason", exc)
-        raise FutureAIModelError(
-            f"Future AGI API request failed: {reason}", status_code=503
-        ) from exc
+            with urlrequest.urlopen(req, timeout=timeout) as response:
+                raw = response.read()
+                status = int(getattr(response, "status", 200))
+            break
+        except urlerror.HTTPError as exc:
+            try:
+                body = exc.read().decode("utf-8", errors="replace")
+            except Exception:
+                body = ""
+            if exc.code == 429 and attempt < MAX_RATE_LIMIT_RETRIES:
+                wait = _retry_after_seconds(getattr(exc, "headers", None), body)
+                attempt += 1
+                logger.warning(
+                    "Future AGI rate limited (429); retrying in %.1fs (%d/%d)",
+                    wait,
+                    attempt,
+                    MAX_RATE_LIMIT_RETRIES,
+                )
+                time.sleep(wait)
+                continue
+            raise FutureAIModelError(
+                f"Future AGI API {method} failed ({exc.code}): {body[:500]}",
+                status_code=exc.code,
+            ) from exc
+        except (urlerror.URLError, TimeoutError, OSError) as exc:
+            reason = getattr(exc, "reason", exc)
+            raise FutureAIModelError(
+                f"Future AGI API request failed: {reason}", status_code=503
+            ) from exc
 
     if not raw:
         return status, {}
@@ -274,6 +318,7 @@ def futureagi_chat_completion(
             f"?{urlparse.urlencode({'template_version': template_version})}"
         )
         deadline = time.monotonic() + RUN_TIMEOUT_SECONDS
+        poll_interval = POLL_INTERVAL_SECONDS
         while True:
             _, status_payload = _request_json("GET", status_url, headers=headers)
             result = _unwrap_result(status_payload)
@@ -293,11 +338,15 @@ def futureagi_chat_completion(
                     f"Future AGI model run failed: {message}",
                     status_code=_failure_status(message),
                 )
-            if time.monotonic() >= deadline:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
                 raise FutureAIModelError(
                     "Future AGI model run timed out", status_code=504
                 )
-            time.sleep(POLL_INTERVAL_SECONDS)
+            time.sleep(min(poll_interval, remaining))
+            poll_interval = min(
+                MAX_POLL_INTERVAL_SECONDS, poll_interval * POLL_BACKOFF_FACTOR
+            )
     finally:
         try:
             _request_json(

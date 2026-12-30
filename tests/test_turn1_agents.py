@@ -7,6 +7,7 @@ fakes and no credentials are needed (telemetry tests monkeypatch env loading).
 from __future__ import annotations
 
 import inspect
+import io
 import json
 import shutil
 import subprocess
@@ -15,6 +16,7 @@ import textwrap
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+from urllib import error as urlerror
 
 import pytest
 from opentelemetry.sdk.trace import TracerProvider
@@ -1132,6 +1134,95 @@ def test_futureagi_chat_completion_raises_and_cleans_up_on_failed_run(monkeypatc
     assert "not available" in str(excinfo.value)
     assert excinfo.value.status_code == 400
     assert methods == ["POST", "POST", "GET", "DELETE"]
+
+
+def test_request_json_retries_429_using_retry_after_header(monkeypatch):
+    calls: list[str] = []
+    sleeps: list[float] = []
+
+    class FakeResponse:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, tb):
+            return False
+
+        def read(self):
+            return b'{"status": true, "result": {"ok": true}}'
+
+    def fake_urlopen(req, timeout=30.0):
+        calls.append(req.full_url)
+        if len(calls) == 1:
+            raise urlerror.HTTPError(
+                req.full_url,
+                429,
+                "Too Many Requests",
+                {"Retry-After": "2"},
+                io.BytesIO(b'{"detail": "Expected available in 9 seconds"}'),
+            )
+        return FakeResponse()
+
+    monkeypatch.setattr(llm_backend.urlrequest, "urlopen", fake_urlopen)
+    monkeypatch.setattr(llm_backend.time, "sleep", lambda seconds: sleeps.append(seconds))
+
+    status, payload = llm_backend._request_json(
+        "GET", "https://example.invalid/status", headers={"Accept": "application/json"}
+    )
+    assert status == 200
+    assert payload == {"status": True, "result": {"ok": True}}
+    assert len(calls) == 2
+    assert sleeps == [2.0]
+
+
+def test_retry_after_seconds_parses_body_and_bounds_wait():
+    assert llm_backend._retry_after_seconds(
+        {}, "Rate limit exceeded: Expected available in 9 seconds."
+    ) == 9.0
+    assert llm_backend._retry_after_seconds({}, "no hint") == 5.0
+    assert llm_backend._retry_after_seconds({"Retry-After": "600"}, "") == 30.0
+
+
+def test_futureagi_chat_completion_backs_off_polling(monkeypatch):
+    monkeypatch.setattr(llm_backend, "_load_env", lambda: None)
+    monkeypatch.setenv("FI_API_KEY", "test-fi-key")
+    monkeypatch.setenv("FI_SECRET_KEY", "test-fi-secret")
+    sleeps: list[float] = []
+    status_calls = 0
+
+    def fake_sleep(seconds):
+        sleeps.append(seconds)
+
+    def fake_request(method, url, *, headers, payload=None, timeout=30.0):
+        nonlocal status_calls
+        if method == "POST" and url.endswith("/create-draft/"):
+            return 200, {"status": True, "result": {"id": "tpl-poll", "template_version": "v1"}}
+        if method == "POST" and url.endswith("/run_template/"):
+            return 200, {"status": True, "result": {}}
+        if method == "GET" and "get-run-status" in url:
+            status_calls += 1
+            if status_calls < 3:
+                return 200, {"status": True, "result": {"status": "running"}}
+            return 200, {
+                "status": True,
+                "result": {
+                    "status": "completed",
+                    "executions_result": {"output": ["done"]},
+                },
+            }
+        if method == "DELETE":
+            return 204, {}
+        raise AssertionError(f"unexpected request: {method} {url}")
+
+    monkeypatch.setattr(llm_backend, "_request_json", fake_request)
+    monkeypatch.setattr(llm_backend.time, "sleep", fake_sleep)
+    output = llm_backend.futureagi_chat_completion(
+        [{"role": "user", "content": "hi"}], model="groq/openai/gpt-oss-120b"
+    )
+    assert output == "done"
+    assert status_calls == 3
+    assert sleeps == [1.5, 2.25]
 
 
 def test_analyzer_and_blue_route_to_futureagi_when_fi_model_is_set(monkeypatch, tmp_path):
