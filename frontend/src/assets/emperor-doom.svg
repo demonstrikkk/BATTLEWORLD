@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 760" role="img" aria-labelledby="title desc">
+  <title id="title">EMPEROR DOOM</title>
+  <desc id="desc">A dark crimson armored AI attacker with a horned crown and glowing red core.</desc>
+  <defs>
+    <linearGradient id="cape" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5b0b17"/>
+      <stop offset="0.48" stop-color="#25050b"/>
+      <stop offset="1" stop-color="#070204"/>
+    </linearGradient>
+    <linearGradient id="armor" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#5c3c42"/>
+      <stop offset="0.28" stop-color="#2a1d22"/>
+      <stop offset="0.62" stop-color="#110e12"/>
+      <stop offset="1" stop-color="#050507"/>
+    </linearGradient>
+    <linearGradient id="redMetal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#b82f3d"/>
+      <stop offset="0.4" stop-color="#64131f"/>
+      <stop offset="1" stop-color="#1d060a"/>
+    </linearGradient>
+    <linearGradient id="blade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ff6772"/>
+      <stop offset="0.4" stop-color="#d61f34"/>
+      <stop offset="1" stop-color="#3b0710"/>
+    </linearGradient>
+    <radialGradient id="core" cx="0.5" cy="0.45" r="0.6">
+      <stop offset="0" stop-color="#fff0f1"/>
+      <stop offset="0.2" stop-color="#ff7e86"/>
+      <stop offset="0.55" stop-color="#ff1f38"/>
+      <stop offset="1" stop-color="#7c0a1a"/>
+    </radialGradient>
+    <radialGradient id="aura" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ff2038" stop-opacity="0.55"/>
+      <stop offset="0.55" stop-color="#b30f24" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="redGlow" x="-80%" y="-80%" width="260%" height="260%">
+      <feGaussianBlur stdDeviation="11" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="softGlow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="4" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <ellipse cx="280" cy="420" rx="245" ry="300" fill="url(#aura)"/>
+
+  <!-- flowing war cape -->
+  <path d="M178 252 C105 322 64 476 68 760 L492 760 C496 478 455 324 382 252 Z" fill="url(#cape)" stroke="#6c101d" stroke-width="2"/>
+  <path d="M206 286 C158 392 142 566 150 760 L410 760 C418 566 402 392 354 286 Z" fill="#090205" opacity="0.82"/>
+  <path d="M154 374 L104 548 L128 650 L152 496 Z" fill="#9a1728" opacity="0.28"/>
+  <path d="M406 374 L456 548 L432 650 L408 496 Z" fill="#9a1728" opacity="0.28"/>
+
+  <!-- rear energy spines -->
+  <path d="M174 292 L92 224 L146 332 L68 320 L138 386 L168 420 Z" fill="url(#redMetal)" stroke="#5d1420" stroke-width="2"/>
+  <path d="M386 292 L468 224 L414 332 L492 320 L422 386 L392 420 Z" fill="url(#redMetal)" stroke="#5d1420" stroke-width="2"/>
+
+  <!-- armored arms -->
+  <path d="M138 394 L94 486 L100 620 L158 684 L190 622 L160 528 L196 448 Z" fill="url(#armor)" stroke="#4d232b" stroke-width="2"/>
+  <path d="M422 394 L466 486 L460 620 L402 684 L370 622 L400 528 L364 448 Z" fill="url(#armor)" stroke="#4d232b" stroke-width="2"/>
+  <path d="M110 514 L174 548 L162 624 L106 602 Z" fill="#1a1216" stroke="#651a26" stroke-width="2"/>
+  <path d="M450 514 L386 548 L398 624 L454 602 Z" fill="#1a1216" stroke="#651a26" stroke-width="2"/>
+  <path d="M112 602 L166 618 L156 680 L104 648 Z" fill="url(#redMetal)" stroke="#8b2936" stroke-width="2"/>
+  <path d="M448 602 L394 618 L404 680 L456 648 Z" fill="url(#redMetal)" stroke="#8b2936" stroke-width="2"/>
+
+  <!-- torso frame -->
+  <path d="M174 292 L386 292 L416 438 L378 646 L182 646 L144 438 Z" fill="url(#armor)" stroke="#4d232b" stroke-width="3"/>
+  <path d="M174 292 L280 262 L386 292 L364 332 L280 308 L196 332 Z" fill="#1d1217" stroke="#5d2630" stroke-width="2"/>
+
+  <!-- layered chest armor -->
+  <path d="M188 336 L280 304 L372 336 L354 480 L280 532 L206 480 Z" fill="url(#redMetal)" stroke="#9b2a39" stroke-width="2.5"/>
+  <path d="M206 354 L280 328 L354 354 L340 462 L280 500 L220 462 Z" fill="#150b0f" stroke="#6e1a28" stroke-width="2"/>
+  <path d="M280 328 L280 500" stroke="#b43140" stroke-width="2" opacity="0.6"/>
+  <path d="M213 480 L240 520 L226 642 L182 646 L144 438 L206 480 Z" fill="#181014" stroke="#52202a" stroke-width="2"/>
+  <path d="M347 480 L320 520 L334 642 L378 646 L416 438 L354 480 Z" fill="#181014" stroke="#52202a" stroke-width="2"/>
+
+  <!-- abdominal interlock -->
+  <path d="M226 512 L280 538 L334 512 L324 590 L280 618 L236 590 Z" fill="#120b0e" stroke="#59202b" stroke-width="2"/>
+  <path d="M238 552 L280 570 L322 552" fill="none" stroke="#8d2634" stroke-width="2" opacity="0.72"/>
+  <path d="M240 584 L280 600 L320 584" fill="none" stroke="#5b1a25" stroke-width="2"/>
+
+  <!-- reactor core -->
+  <circle cx="280" cy="418" r="48" fill="#1a060a" stroke="#b02b3a" stroke-width="3"/>
+  <circle cx="280" cy="418" r="37" fill="url(#core)" filter="url(#redGlow)"/>
+  <circle cx="280" cy="418" r="19" fill="none" stroke="#ffd6d9" stroke-width="2" opacity="0.8"/>
+  <path d="M280 370 L290 396 L316 392 L296 412 L310 436 L280 424 L250 436 L264 412 L244 392 L270 396 Z" fill="#ff4d5c" opacity="0.32"/>
+
+  <!-- gorget / neck -->
+  <path d="M222 260 L250 282 L280 292 L310 282 L338 260 L352 302 L316 326 L280 334 L244 326 L208 302 Z" fill="url(#armor)" stroke="#622632" stroke-width="2"/>
+
+  <!-- shoulder pauldrons -->
+  <path d="M196 294 L110 310 L58 392 L76 460 L132 432 L168 470 L212 368 Z" fill="url(#armor)" stroke="#722232" stroke-width="3"/>
+  <path d="M364 294 L450 310 L502 392 L484 460 L428 432 L392 470 L348 368 Z" fill="url(#armor)" stroke="#722232" stroke-width="3"/>
+  <path d="M110 310 L58 392 L102 376 L132 416 L146 346 Z" fill="url(#redMetal)" stroke="#9d2d3c" stroke-width="2"/>
+  <path d="M450 310 L502 392 L458 376 L428 416 L414 346 Z" fill="url(#redMetal)" stroke="#9d2d3c" stroke-width="2"/>
+  <path d="M92 336 L46 286 L74 366 Z" fill="url(#blade)" stroke="#ff5966" stroke-width="1.5"/>
+  <path d="M468 336 L514 286 L486 366 Z" fill="url(#blade)" stroke="#ff5966" stroke-width="1.5"/>
+  <path d="M72 406 L34 402 L72 430 Z" fill="#8c1b2a" stroke="#d13747" stroke-width="1.5"/>
+  <path d="M488 406 L526 402 L488 430 Z" fill="#8c1b2a" stroke="#d13747" stroke-width="1.5"/>
+
+  <!-- horned crown -->
+  <path d="M226 126 L166 34 L204 78 L238 74 L230 136 Z" fill="url(#redMetal)" stroke="#dd4050" stroke-width="2"/>
+  <path d="M334 126 L394 34 L356 78 L322 74 L330 136 Z" fill="url(#redMetal)" stroke="#dd4050" stroke-width="2"/>
+  <path d="M252 92 L280 20 L308 92 L292 118 L280 96 L268 118 Z" fill="url(#blade)" stroke="#ff7a84" stroke-width="2" filter="url(#softGlow)"/>
+
+  <!-- helmet shell -->
+  <path d="M208 166 L222 108 L280 78 L338 108 L352 166 L338 240 L312 276 L280 288 L248 276 L222 240 Z" fill="url(#armor)" stroke="#7b2736" stroke-width="3"/>
+  <path d="M224 158 L280 126 L336 158 L322 210 L280 230 L238 210 Z" fill="#0a090c" stroke="#7b2736" stroke-width="2"/>
+  <path d="M238 158 L280 140 L322 158" fill="none" stroke="#9d2d3c" stroke-width="2" opacity="0.7"/>
+
+  <!-- burning eye slits -->
+  <path d="M240 174 L270 184 L266 192 L236 181 Z" fill="#ff273d" filter="url(#redGlow)"/>
+  <path d="M320 174 L290 184 L294 192 L324 181 Z" fill="#ff273d" filter="url(#redGlow)"/>
+  <path d="M250 190 L266 196" stroke="#ff7c86" stroke-width="2"/>
+  <path d="M310 190 L294 196" stroke="#ff7c86" stroke-width="2"/>
+
+  <!-- angular respirator and cheek plates -->
+  <path d="M246 218 L280 208 L314 218 L306 256 L280 272 L254 256 Z" fill="#120d10" stroke="#752332" stroke-width="2"/>
+  <path d="M260 236 L280 230 L300 236 L294 252 L280 260 L266 252 Z" fill="#2b0d13" stroke="#b02b3a" stroke-width="1.5"/>
+  <path d="M224 204 L238 224 L230 254 L218 226 Z" fill="#2a171c" stroke="#6c2331" stroke-width="1.5"/>
+  <path d="M336 204 L322 224 L330 254 L342 226 Z" fill="#2a171c" stroke="#6c2331" stroke-width="1.5"/>
+
+  <!-- crown rim bolts -->
+  <circle cx="226" cy="138" r="4" fill="#f05b68"/>
+  <circle cx="280" cy="112" r="4" fill="#f05b68"/>
+  <circle cx="334" cy="138" r="4" fill="#f05b68"/>
+</svg>

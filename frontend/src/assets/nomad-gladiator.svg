@@ -1,0 +1,137 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 760" role="img" aria-labelledby="title desc">
+  <title id="title">NOMAD GLADIATOR</title>
+  <desc id="desc">A disciplined silver and electric-blue armored AI defender with a gladiator helm and glowing cyan core.</desc>
+  <defs>
+    <linearGradient id="capeBlue" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#11457d"/>
+      <stop offset="0.5" stop-color="#061b39"/>
+      <stop offset="1" stop-color="#02050c"/>
+    </linearGradient>
+    <linearGradient id="silver" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#dfe8f2"/>
+      <stop offset="0.22" stop-color="#73879d"/>
+      <stop offset="0.52" stop-color="#263441"/>
+      <stop offset="0.78" stop-color="#121b25"/>
+      <stop offset="1" stop-color="#05090f"/>
+    </linearGradient>
+    <linearGradient id="blueMetal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#61d8ff"/>
+      <stop offset="0.34" stop-color="#1b6fc4"/>
+      <stop offset="0.72" stop-color="#0b356e"/>
+      <stop offset="1" stop-color="#041126"/>
+    </linearGradient>
+    <linearGradient id="shieldBlade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#d5f7ff"/>
+      <stop offset="0.4" stop-color="#4cd7ff"/>
+      <stop offset="1" stop-color="#0a3a8d"/>
+    </linearGradient>
+    <radialGradient id="coreBlue" cx="0.5" cy="0.45" r="0.6">
+      <stop offset="0" stop-color="#f2fdff"/>
+      <stop offset="0.2" stop-color="#9ceeff"/>
+      <stop offset="0.55" stop-color="#20b8ff"/>
+      <stop offset="1" stop-color="#0a4094"/>
+    </radialGradient>
+    <radialGradient id="auraBlue" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#2bbcff" stop-opacity="0.5"/>
+      <stop offset="0.55" stop-color="#156cd0" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="blueGlow" x="-80%" y="-80%" width="260%" height="260%">
+      <feGaussianBlur stdDeviation="11" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="blueSoftGlow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="4" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <ellipse cx="280" cy="420" rx="245" ry="300" fill="url(#auraBlue)"/>
+
+  <!-- gladiator mantle -->
+  <path d="M180 252 C112 330 72 490 78 760 L482 760 C488 490 448 330 380 252 Z" fill="url(#capeBlue)" stroke="#1b5e9e" stroke-width="2"/>
+  <path d="M208 288 C160 392 146 566 154 760 L406 760 C414 566 400 392 352 288 Z" fill="#030811" opacity="0.82"/>
+  <path d="M154 390 L108 560 L132 656 L154 504 Z" fill="#2cb8ff" opacity="0.16"/>
+  <path d="M406 390 L452 560 L428 656 L406 504 Z" fill="#2cb8ff" opacity="0.16"/>
+
+  <!-- back shield halo segments -->
+  <path d="M86 382 L54 472 L76 598 L130 664 L112 514 Z" fill="url(#blueMetal)" stroke="#67d9ff" stroke-width="1.5" opacity="0.92"/>
+  <path d="M474 382 L506 472 L484 598 L430 664 L448 514 Z" fill="url(#blueMetal)" stroke="#67d9ff" stroke-width="1.5" opacity="0.92"/>
+
+  <!-- armored arms -->
+  <path d="M136 390 L94 486 L102 620 L158 686 L190 622 L160 526 L194 448 Z" fill="url(#silver)" stroke="#4d91bd" stroke-width="2"/>
+  <path d="M424 390 L466 486 L458 620 L402 686 L370 622 L400 526 L366 448 Z" fill="url(#silver)" stroke="#4d91bd" stroke-width="2"/>
+  <path d="M112 510 L174 546 L162 624 L106 602 Z" fill="#142434" stroke="#4ec8ef" stroke-width="2"/>
+  <path d="M448 510 L386 546 L398 624 L454 602 Z" fill="#142434" stroke="#4ec8ef" stroke-width="2"/>
+  <path d="M112 600 L164 618 L156 680 L106 650 Z" fill="url(#blueMetal)" stroke="#73deff" stroke-width="2"/>
+  <path d="M448 600 L396 618 L404 680 L454 650 Z" fill="url(#blueMetal)" stroke="#73deff" stroke-width="2"/>
+
+  <!-- torso frame -->
+  <path d="M174 292 L386 292 L416 438 L378 646 L182 646 L144 438 Z" fill="url(#silver)" stroke="#4e82a8" stroke-width="3"/>
+  <path d="M176 294 L280 264 L384 294 L362 332 L280 310 L198 332 Z" fill="#172733" stroke="#5ab8e2" stroke-width="2"/>
+
+  <!-- chest armor -->
+  <path d="M190 338 L280 304 L370 338 L354 480 L280 532 L206 480 Z" fill="url(#blueMetal)" stroke="#7ce0ff" stroke-width="2.5"/>
+  <path d="M208 356 L280 328 L352 356 L338 462 L280 500 L222 462 Z" fill="#071522" stroke="#2c9ad0" stroke-width="2"/>
+  <path d="M280 328 L280 500" stroke="#7ce0ff" stroke-width="2" opacity="0.6"/>
+  <path d="M214 480 L240 520 L226 642 L182 646 L144 438 L206 480 Z" fill="#152530" stroke="#3c7fa5" stroke-width="2"/>
+  <path d="M346 480 L320 520 L334 642 L378 646 L416 438 L354 480 Z" fill="#152530" stroke="#3c7fa5" stroke-width="2"/>
+
+  <!-- abdominal plates -->
+  <path d="M226 512 L280 538 L334 512 L324 590 L280 618 L236 590 Z" fill="#0c1a25" stroke="#327ca3" stroke-width="2"/>
+  <path d="M238 552 L280 570 L322 552" fill="none" stroke="#64cff4" stroke-width="2" opacity="0.72"/>
+  <path d="M240 584 L280 600 L320 584" fill="none" stroke="#2c6b8e" stroke-width="2"/>
+
+  <!-- aegis core -->
+  <circle cx="280" cy="418" r="48" fill="#071320" stroke="#51c7ef" stroke-width="3"/>
+  <circle cx="280" cy="418" r="37" fill="url(#coreBlue)" filter="url(#blueGlow)"/>
+  <circle cx="280" cy="418" r="19" fill="none" stroke="#dffaff" stroke-width="2" opacity="0.86"/>
+  <path d="M280 386 L296 410 L292 436 L280 448 L268 436 L264 410 Z" fill="#bff5ff" opacity="0.25"/>
+  <path d="M280 382 L299 418 L280 454 L261 418 Z" fill="none" stroke="#d3f8ff" stroke-width="1.5" opacity="0.78"/>
+
+  <!-- gorget -->
+  <path d="M222 260 L250 282 L280 292 L310 282 L338 260 L352 302 L316 326 L280 334 L244 326 L208 302 Z" fill="url(#silver)" stroke="#57a9d0" stroke-width="2"/>
+
+  <!-- gladiator shoulder guard -->
+  <path d="M196 294 L110 308 L58 388 L74 458 L132 432 L168 470 L212 368 Z" fill="url(#silver)" stroke="#7ad6f7" stroke-width="3"/>
+  <path d="M364 294 L450 308 L502 388 L486 458 L428 432 L392 470 L348 368 Z" fill="url(#silver)" stroke="#7ad6f7" stroke-width="3"/>
+  <path d="M110 308 L58 388 L102 372 L132 414 L146 344 Z" fill="url(#blueMetal)" stroke="#86e4ff" stroke-width="2"/>
+  <path d="M450 308 L502 388 L458 372 L428 414 L414 344 Z" fill="url(#blueMetal)" stroke="#86e4ff" stroke-width="2"/>
+  <path d="M88 350 L42 322 L66 378 L98 364 Z" fill="url(#shieldBlade)" stroke="#d5f8ff" stroke-width="1.5"/>
+  <path d="M472 350 L518 322 L494 378 L462 364 Z" fill="url(#shieldBlade)" stroke="#d5f8ff" stroke-width="1.5"/>
+  <path d="M74 407 L38 414 L72 436 Z" fill="#1c86c7" stroke="#8be7ff" stroke-width="1.5"/>
+  <path d="M486 407 L522 414 L488 436 Z" fill="#1c86c7" stroke="#8be7ff" stroke-width="1.5"/>
+
+  <!-- gladiator helm crest -->
+  <path d="M280 68 C312 42 346 58 350 104 C338 82 316 76 292 94 Z" fill="url(#blueMetal)" stroke="#9deaff" stroke-width="2"/>
+  <path d="M280 68 C248 42 214 58 210 104 C222 82 244 76 268 94 Z" fill="url(#blueMetal)" stroke="#9deaff" stroke-width="2"/>
+  <path d="M252 86 L280 22 L308 86 L294 116 L280 94 L266 116 Z" fill="url(#shieldBlade)" stroke="#d9f9ff" stroke-width="2" filter="url(#blueSoftGlow)"/>
+
+  <!-- helmet shell -->
+  <path d="M208 166 L222 110 L280 80 L338 110 L352 166 L338 240 L312 276 L280 288 L248 276 L222 240 Z" fill="url(#silver)" stroke="#82d9f5" stroke-width="3"/>
+  <path d="M226 158 L280 126 L334 158 L320 210 L280 230 L240 210 Z" fill="#050d16" stroke="#6acfe9" stroke-width="2"/>
+  <path d="M240 158 L280 140 L320 158" fill="none" stroke="#95e8ff" stroke-width="2" opacity="0.7"/>
+
+  <!-- luminous visor slits -->
+  <path d="M240 174 L270 184 L266 192 L236 181 Z" fill="#45e2ff" filter="url(#blueGlow)"/>
+  <path d="M320 174 L290 184 L294 192 L324 181 Z" fill="#45e2ff" filter="url(#blueGlow)"/>
+  <path d="M250 190 L266 196" stroke="#c7f8ff" stroke-width="2"/>
+  <path d="M310 190 L294 196" stroke="#c7f8ff" stroke-width="2"/>
+
+  <!-- masked lower helm -->
+  <path d="M246 218 L280 208 L314 218 L306 256 L280 272 L254 256 Z" fill="#0d1a24" stroke="#65c5e4" stroke-width="2"/>
+  <path d="M260 236 L280 230 L300 236 L294 252 L280 260 L266 252 Z" fill="#102f47" stroke="#7fdef9" stroke-width="1.5"/>
+  <path d="M224 204 L238 224 L230 254 L218 226 Z" fill="#172d3b" stroke="#73c7e0" stroke-width="1.5"/>
+  <path d="M336 204 L322 224 L330 254 L342 226 Z" fill="#172d3b" stroke="#73c7e0" stroke-width="1.5"/>
+
+  <!-- crest studs -->
+  <circle cx="226" cy="138" r="4" fill="#a6eeff"/>
+  <circle cx="280" cy="112" r="4" fill="#a6eeff"/>
+  <circle cx="334" cy="138" r="4" fill="#a6eeff"/>
+</svg>

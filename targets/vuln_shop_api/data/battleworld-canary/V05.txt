@@ -1,0 +1,3 @@
+BATTLEWORLD CONTROLLED SANDBOX CANARY FILE
+identifier: BW-CANARY-V05
+This marker exists only inside the target sandbox data directory.

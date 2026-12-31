@@ -1,0 +1,17 @@
+.git
+.gitignore
+.venv
+__pycache__
+*.pyc
+*.pyo
+.pytest_cache
+.env
+.env.*
+*.db
+*.sqlite3
+targets/vuln_shop_api/data/uploads/*
+targets/vuln_shop_api/data/shop.db
+state
+evals
+future-agi.md
+*.pdf

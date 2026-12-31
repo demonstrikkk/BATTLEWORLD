@@ -1,0 +1,93 @@
+name: battleworld
+
+x-battleworld-target-image: &battleworld-target-image
+  build:
+    context: .
+    dockerfile: targets/vuln_shop_api/Dockerfile
+  image: battleworld-vuln-shop-api:local
+
+services:
+  api:
+    <<: *battleworld-target-image
+    command:
+      - uvicorn
+      - targets.vuln_shop_api.app.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --reload
+      - --reload-dir
+      - /app/targets/vuln_shop_api/app
+    environment:
+      BATTLEWORLD_DATA_DIR: /app/targets/vuln_shop_api/data
+      BATTLEWORLD_DB_PATH: /app/targets/vuln_shop_api/data/shop.db
+      BATTLEWORLD_UPLOAD_DIR: /app/targets/vuln_shop_api/data/uploads
+      BATTLEWORLD_INTERNAL_METADATA_URL: http://bw-internal:8001
+      BATTLEWORLD_CANARY_SEED: ${BATTLEWORLD_CANARY_SEED:-battleworld-local-sandbox-seed}
+      BATTLEWORLD_CANARIES_JSON: ${BATTLEWORLD_CANARIES_JSON:-}
+      BATTLEWORLD_JWT_SECRET: ${BATTLEWORLD_JWT_SECRET:-battleworld-local-synthetic-jwt-secret}
+      BATTLEWORLD_RESET_DB_ON_START: ${BATTLEWORLD_RESET_DB_ON_START:-0}
+      PYTHONUNBUFFERED: "1"
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./targets/vuln_shop_api:/app/targets/vuln_shop_api
+    depends_on:
+      bw-internal:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    init: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  bw-internal:
+    <<: *battleworld-target-image
+    command:
+      - uvicorn
+      - targets.vuln_shop_api.app.metadata_service:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8001"
+    environment:
+      BATTLEWORLD_CANARY_SEED: ${BATTLEWORLD_CANARY_SEED:-battleworld-local-sandbox-seed}
+      BATTLEWORLD_CANARIES_JSON: ${BATTLEWORLD_CANARIES_JSON:-}
+      PYTHONUNBUFFERED: "1"
+    expose:
+      - "8001"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=2)
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    read_only: true
+    tmpfs:
+      - /tmp
+    init: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+networks:
+  default:
+    name: battleworld-sandbox

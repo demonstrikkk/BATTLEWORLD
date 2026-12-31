@@ -1,0 +1,1 @@
+"""BATTLEWORLD target applications."""

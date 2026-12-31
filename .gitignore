@@ -10,7 +10,11 @@ team_work_distribution_8_day_sprint_plan.md
 
 # Runtime state and local databases
 state/*.json
+state/checkpoints/
+state/projects/
 *.db
+targets/vuln_shop_api/data/uploads/*
+!targets/vuln_shop_api/data/uploads/.gitkeep
 
 # Python caches and virtual environments
 __pycache__/
