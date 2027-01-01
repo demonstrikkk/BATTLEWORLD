@@ -21,11 +21,11 @@ from arena.projects import (
     ProjectStore,
     ProjectWorkspaceError,
 )
+from arena.functional_verifier import PytestFunctionalVerifier
 from arena.runners.runner import ArenaRunner
 from arena.verifier import (
     DualGateVerifier,
     FunctionalVerifier,
-    UnavailableFunctionalVerifier,
 )
 from mcp_server.client_adapter import McpClientAdapter
 from telemetry.tracing import init_tracing, shutdown_tracing
@@ -188,7 +188,7 @@ class ArenaService:
         else:
             verifier = DualGateVerifier(
                 mcp_client=mcp,
-                functional_verifier=UnavailableFunctionalVerifier(),
+                functional_verifier=PytestFunctionalVerifier(),
             )
         runner = ArenaRunner(
             **common,
