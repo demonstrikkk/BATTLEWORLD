@@ -23,6 +23,7 @@ from arena.projects import (
 )
 from arena.functional_verifier import PytestFunctionalVerifier
 from arena.runners.runner import ArenaRunner
+from arena.sandbox import SandboxDualGateVerifier
 from arena.verifier import (
     DualGateVerifier,
     FunctionalVerifier,
@@ -185,6 +186,8 @@ class ArenaService:
                 mcp_client=mcp,
                 functional_verifier=self.functional_verifier,
             )
+        elif self.mcp_factory is None:
+            verifier = SandboxDualGateVerifier()
         else:
             verifier = DualGateVerifier(
                 mcp_client=mcp,
