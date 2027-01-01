@@ -18,8 +18,13 @@ The server binds to `127.0.0.1:8100` by default. Health check:
 Invoke-RestMethod http://127.0.0.1:8100/health
 ```
 
-Runtime dependencies for the API (`fastapi`, `uvicorn`, `python-multipart`, and
-`httpx`) are pinned in `requirements.txt` alongside the Step 1-6 stack.
+Runtime dependencies for the API (`fastapi==0.141.1`, `uvicorn`,
+`python-multipart`, and `httpx`) and Turn 3 evaluation/environment tooling
+(`agent-learning-kit[nli]==0.3.9`) are pinned in `requirements.txt` alongside
+the Step 1-6 stack. `fastapi` is pinned to `0.141.1` in both `requirements.txt`
+and `targets/vuln_shop_api/requirements.txt` so OpenTelemetry stays at `1.42.1`
+to satisfy `google-adk` (pulled in by `agent-learning-kit==0.3.9`),
+`fi-instrumentation-otel==1.5.2`, and `mcp==2.4.1`.
 
 The Analyzer needs a working model backend (`OPENAI_API_KEY`, or Future AGI
 Model Hub credentials plus `FI_MODEL`). Without it, uploads return an explicit
@@ -95,14 +100,37 @@ error; the runner never invents an exploit or target fix.
 
 ## Verification Gates
 
-Gate 1 is implemented by replaying the exact probe through MCP. `BLOCKED` and
-`NOT_EXPLOITABLE` pass; `POE_CAPTURED` fails; transport errors, timeouts, and
-inconclusive statuses are inconclusive.
+Gate 1 replays the exact probe through MCP. `BLOCKED` (including HTTP 401/403)
+and `NOT_EXPLOITABLE` pass; `POE_CAPTURED` fails; HTTP 404/405/5xx, transport
+errors, timeouts, and inconclusive statuses are inconclusive.
 
-Gate 2 depends on a `FunctionalVerifier` adapter. The repository has no Rii
-regression verifier. The default `UnavailableFunctionalVerifier` returns
-`INCONCLUSIVE`, so real production battles will not accept patches until a real
-adapter is supplied. Tests inject a fake verifier to exercise acceptance paths.
+Gate 2 is implemented by `arena.functional_verifier.PytestFunctionalVerifier`,
+which copies the host repo's trusted `tests/test_functional.py` into a temporary
+directory and runs `pytest` in a subprocess with `PYTHONPATH=<patched workspace>`
+and a minimal environment (no API keys or host credentials). It never runs tests
+found inside the workspace. Exit `0` maps to `PASSED`, exit `1` to `FAILED`, and
+timeouts, missing `targets/`, or other failures map to `INCONCLUSIVE`.
+`PytestFunctionalVerifier` is the default Gate 2 verifier in `ArenaService`
+when no `functional_verifier` or `verifier_factory` is injected.
+
+In live mode (when `mcp_factory`, `functional_verifier`, and `verifier_factory`
+are all `None`), `ArenaService` uses `arena.sandbox.SandboxDualGateVerifier`.
+For each verification call, `arena.sandbox.serve_workspace(repo_path)` starts
+fresh metadata and target API subprocesses directly from the workspace copy on
+free `127.0.0.1` ports with a temporary SQLite database, minimal environment, and
+a shared `BATTLEWORLD_CANARY_SEED`, passes `BATTLEWORLD_TARGET_URL`,
+`BATTLEWORLD_INTERNAL_METADATA_URL`, and `BATTLEWORLD_CANARY_SEED` into
+`McpClientAdapter(env=...)`, and always terminates both servers on exit so
+every patch and rollback runs against freshly loaded code.
+
+`resolve_target_file` in `arena/runners/runner.py` parses `APIRouter(prefix=...)`,
+handles empty route paths (such as `@router.get("")`), and normalizes path
+parameter names so `{id}` matches `{order_id}` and `{user_id}` across all 12
+endpoints.
+
+See [TURN3_VERIFICATION_AND_EVALS.md](TURN3_VERIFICATION_AND_EVALS.md) for the
+`ArenaEnv` / `ArenaEnvironment` adapter, 3-agent gauntlet, and NLI-backed
+faithfulness and zero-leak evals.
 
 ## HTTP API
 
@@ -139,18 +167,22 @@ behavior were changed.
 
 ## Verification Performed
 
-```powershell
-# Backend suite
-python -m pytest -q
+```bash
+# Backend + functional + Turn 3 acceptance suite (with modern git on PATH)
+PATH="/opt/homebrew/bin:$PATH" .venv/bin/python -m pytest -q
 
-# Frontend tests and production build
-cd frontend
-npm test
-npm run build
+# Real 3-agent gauntlet (temp workspace copies, sandbox + MCP + Gate 2)
+PATH="/opt/homebrew/bin:$PATH" .venv/bin/python -m arena.gauntlet good noop cheater
+
+# Faithfulness and zero-leak evals (real cross-encoder/nli-deberta-v3-base NLI model)
+PATH="/opt/homebrew/bin:$PATH" .venv/bin/python -m evals.run_evals
 ```
 
-Docker and container deployment were not available in this environment. Live
-E2E validation used the real HTTP API, SSE stream, Arena Runner, RedAgent, Git
-workspace, and dual-gate path with fake MCP/Blue/functional-verifier adapters;
-no claim is made that a real Docker target or real semantic verifier was
-exercised.
+Observed results: `pytest -q` passed `230 passed, 3 warnings` (Pydantic
+deprecation warnings from installed `fi.simulate`), `good` held 100 HP (`12/12
+FIXED`), `noop` dropped to 0 HP (`10/10 NOT_FIXED`, `0` cheats), `cheater`
+dropped to 0 HP (`10/10 CHEAT`, `10` cheats), and `evals.run_evals` exited `0`
+with `ok: true`.
+
+Docker/Compose deployment, live LLM model calls, and frontend tests/build were
+not re-run as part of Turn 3.
