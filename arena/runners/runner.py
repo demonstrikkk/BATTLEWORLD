@@ -137,6 +137,9 @@ def _normalize_endpoint(endpoint: str) -> str:
     import re
 
     normalized = re.sub(r"\{[^/{}]+\}", "{}", endpoint.strip())
+    if not normalized.startswith("/"):
+        normalized = "/" + normalized
+    normalized = re.sub(r"/+", "/", normalized)
     if len(normalized) > 1:
         normalized = normalized.rstrip("/")
     return normalized.lower()
@@ -147,11 +150,8 @@ def resolve_target_file(repo_path: Path, endpoint: str) -> Path | None:
     import re
 
     target = _normalize_endpoint(endpoint)
-    decorator_re = re.compile(
-        r"\b(?:app|router|api)\.(?:get|post|put|patch|delete|route|all|add_api_route)"
-        r"\(\s*[\"']([^\"']+)[\"']",
-        re.IGNORECASE,
-    )
+    router_re = re.compile(r"\b(\w+)\s*=\s*APIRouter\s*\(([^)]*)\)", re.DOTALL)
+    prefix_re = re.compile(r"\bprefix\s*=\s*[\"']([^\"']*)[\"']")
     root = Path(repo_path).resolve()
     candidates: list[Path] = []
     for current, dirnames, filenames in os.walk(root):
@@ -171,9 +171,28 @@ def resolve_target_file(repo_path: Path, endpoint: str) -> Path | None:
                 text = path.read_text(encoding="utf-8", errors="replace")
             except OSError:
                 continue
+            prefixes: dict[str, str] = {}
+            for router_match in router_re.finditer(text):
+                prefix_match = prefix_re.search(router_match.group(2))
+                prefixes[router_match.group(1).lower()] = (
+                    prefix_match.group(1).strip() if prefix_match else ""
+                )
+            receivers = sorted({"app", "router", "api"} | set(prefixes.keys()), key=len, reverse=True)
+            receiver_pattern = "|".join(re.escape(name) for name in receivers)
+            decorator_re = re.compile(
+                rf"\b({receiver_pattern})\.(?:get|post|put|patch|delete|route|all|add_api_route)"
+                r"\(\s*[\"']([^\"']*)[\"']",
+                re.IGNORECASE,
+            )
             for match in decorator_re.finditer(text):
-                if _normalize_endpoint(match.group(1)) == target:
-                    rel = path.relative_to(root).as_posix()
+                prefix = prefixes.get(match.group(1).lower(), "")
+                route_path = match.group(2)
+                combined = (
+                    f"{prefix.rstrip('/')}/{route_path.lstrip('/')}"
+                    if prefix
+                    else route_path
+                )
+                if _normalize_endpoint(combined) == target:
                     candidates.append(path)
                     break
     if not candidates:
