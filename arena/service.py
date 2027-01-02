@@ -23,7 +23,7 @@ from arena.projects import (
 )
 from arena.functional_verifier import PytestFunctionalVerifier
 from arena.runners.runner import ArenaRunner
-from arena.sandbox import SandboxDualGateVerifier
+from arena.sandbox import SandboxDualGateVerifier, SandboxMcpClient
 from arena.verifier import (
     DualGateVerifier,
     FunctionalVerifier,
@@ -173,7 +173,7 @@ class ArenaService:
         if self.mcp_factory is not None:
             mcp = self.mcp_factory()
         else:
-            mcp = McpClientAdapter()
+            mcp = SandboxMcpClient(repo_path)
         resources.append(mcp)
         if self.blue_factory is not None:
             blue = self.blue_factory()

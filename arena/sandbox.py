@@ -9,9 +9,10 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
-from collections.abc import Iterator
-from contextlib import contextmanager
+from collections.abc import Iterator, Mapping
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -28,7 +29,7 @@ from arena.verifier import (
     GateResult,
     VerificationResult,
 )
-from mcp_server.client_adapter import McpClientAdapter
+from mcp_server.client_adapter import McpClientAdapter, McpClientClosedError
 
 DEFAULT_STARTUP_TIMEOUT_SECONDS = 20.0
 DEFAULT_SHUTDOWN_TIMEOUT_SECONDS = 5.0
@@ -388,11 +389,109 @@ class SandboxDualGateVerifier:
         return VerificationResult(security=security, functional=functional)
 
 
+class SandboxMcpClient:
+    """Lazy per-battle MCP client backed by ``serve_workspace(repo_path)``.
+
+    Starts the target API, metadata service, and MCP server on the first tool
+    call so constructing the runner has no side effects, and tears down all
+    subprocesses cleanly in :meth:`close`.
+    """
+
+    def __init__(
+        self,
+        repo_path: str | Path,
+        *,
+        startup_timeout_seconds: float = DEFAULT_STARTUP_TIMEOUT_SECONDS,
+        mcp_timeout_seconds: float = 30.0,
+        canary_seed: str | None = None,
+    ) -> None:
+        self._repo_path = Path(repo_path)
+        self._startup_timeout_seconds = float(startup_timeout_seconds)
+        self._mcp_timeout_seconds = float(mcp_timeout_seconds)
+        self._canary_seed = canary_seed
+        self._lock = threading.Lock()
+        self._stack: ExitStack | None = None
+        self._mcp: McpClientAdapter | None = None
+        self._box: SandboxHandle | None = None
+        self._closed = False
+
+    def __enter__(self) -> "SandboxMcpClient":
+        self.start()
+        return self
+
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+        self.close()
+
+    def start(self) -> "SandboxMcpClient":
+        self._ensure_mcp()
+        return self
+
+    def _ensure_mcp(self) -> McpClientAdapter:
+        with self._lock:
+            if self._closed:
+                raise McpClientClosedError("Sandbox MCP client is closed")
+            if self._mcp is not None:
+                return self._mcp
+            stack = ExitStack()
+            try:
+                box = stack.enter_context(
+                    serve_workspace(
+                        self._repo_path,
+                        canary_seed=self._canary_seed,
+                        startup_timeout_seconds=self._startup_timeout_seconds,
+                    )
+                )
+                mcp = stack.enter_context(
+                    McpClientAdapter(
+                        env=box.env,
+                        timeout_seconds=self._mcp_timeout_seconds,
+                        startup_timeout_seconds=self._mcp_timeout_seconds,
+                    )
+                )
+            except Exception:
+                stack.close()
+                raise
+            self._stack = stack
+            self._box = box
+            self._mcp = mcp
+            return mcp
+
+    def close(self) -> None:
+        with self._lock:
+            self._closed = True
+            stack = self._stack
+            self._stack = None
+            self._mcp = None
+            self._box = None
+        if stack is not None:
+            stack.close()
+
+    def list_categories(self) -> list[str]:
+        return self._ensure_mcp().list_categories()
+
+    def list_vectors(self, category: str) -> list[str]:
+        return self._ensure_mcp().list_vectors(category)
+
+    def list_probes(self, vector: str, phase: int) -> list[dict[str, Any]]:
+        return self._ensure_mcp().list_probes(vector, phase)
+
+    def execute_probe(
+        self,
+        attack_id: str,
+        context: Mapping[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        return self._ensure_mcp().execute_probe(attack_id, context)
+
+    def get_server_status(self) -> dict[str, Any]:
+        return self._ensure_mcp().get_server_status()
+
+
 __all__ = [
     "DEFAULT_SHUTDOWN_TIMEOUT_SECONDS",
     "DEFAULT_STARTUP_TIMEOUT_SECONDS",
     "SandboxDualGateVerifier",
     "SandboxError",
     "SandboxHandle",
+    "SandboxMcpClient",
     "serve_workspace",
 ]

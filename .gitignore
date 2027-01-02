@@ -12,6 +12,7 @@ team_work_distribution_8_day_sprint_plan.md
 state/*.json
 state/checkpoints/
 state/projects/
+prj-*/
 *.db
 targets/vuln_shop_api/data/uploads/*
 !targets/vuln_shop_api/data/uploads/.gitkeep

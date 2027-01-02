@@ -25,14 +25,14 @@ from typing import Any, BinaryIO
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_PROJECTS_DIR = REPO_ROOT / "state" / "projects"
-DEFAULT_MAX_ARCHIVE_BYTES = 25 * 1024 * 1024
-DEFAULT_MAX_UNCOMPRESSED_BYTES = 100 * 1024 * 1024
-DEFAULT_MAX_FILES = 1500
+DEFAULT_MAX_ARCHIVE_BYTES = 0
+DEFAULT_MAX_UNCOMPRESSED_BYTES = 0
+DEFAULT_MAX_FILES = 0
 MAX_ARCHIVE_BYTES_ENV = "BATTLEWORLD_MAX_UPLOAD_BYTES"
 MAX_UNCOMPRESSED_ENV = "BATTLEWORLD_MAX_UNCOMPRESSED_BYTES"
 MAX_FILES_ENV = "BATTLEWORLD_MAX_UPLOAD_FILES"
 DEFAULT_PROJECT_NAME = "Uploaded project"
-_MAX_PATH_DEPTH = 16
+_MAX_PATH_DEPTH = 0
 _MAX_FILENAME_CHARS = 255
 _EXTRACT_CHUNK = 64 * 1024
 _PROJECT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{3,63}$")
@@ -71,8 +71,8 @@ def _env_int(name: str, default: int) -> int:
         value = int(raw)
     except ValueError as exc:
         raise ValueError(f"{name} must be an integer") from exc
-    if value <= 0:
-        raise ValueError(f"{name} must be positive")
+    if value < 0:
+        raise ValueError(f"{name} must be non-negative (0 for unlimited)")
     return value
 
 
@@ -90,7 +90,10 @@ class ProjectIntakeConfig:
         root = (
             Path(projects_dir).expanduser()
             if projects_dir is not None
-            else Path(os.getenv("BATTLEWORLD_ARENA_PROJECTS_DIR", str(DEFAULT_PROJECTS_DIR))).expanduser()
+            else Path(
+                (os.getenv("BATTLEWORLD_ARENA_PROJECTS_DIR") or "").strip()
+                or str(DEFAULT_PROJECTS_DIR)
+            ).expanduser()
         )
         return cls(
             projects_dir=root,
@@ -139,7 +142,7 @@ def _validate_member(info: zipfile.ZipInfo, seen: set[str]) -> tuple[str, ...]:
         raise ProjectIntakeError("Archive contains an empty entry path")
     if any(part == ".." for part in parts):
         raise ProjectIntakeError(f"Archive entry contains path traversal: {raw_name!r}")
-    if len(parts) > _MAX_PATH_DEPTH:
+    if _MAX_PATH_DEPTH > 0 and len(parts) > _MAX_PATH_DEPTH:
         raise ProjectIntakeError(f"Archive entry path is too deep: {raw_name!r}")
     if any(part.lower() == ".git" for part in parts):
         raise ProjectIntakeError("Uploaded archives must not contain .git metadata")
@@ -303,7 +306,7 @@ class ProjectStore:
         data = _read_archive(source)
         if not data:
             raise ProjectIntakeError("The uploaded archive is empty")
-        if len(data) > self.config.max_archive_bytes:
+        if self.config.max_archive_bytes > 0 and len(data) > self.config.max_archive_bytes:
             raise ProjectIntakeError(
                 f"Uploaded archive exceeds the {self.config.max_archive_bytes}-byte limit"
             )
@@ -327,14 +330,17 @@ class ProjectStore:
                 infos = archive.infolist()
                 if not infos:
                     raise ProjectIntakeError("The uploaded archive contains no files")
-                if len(infos) > self.config.max_files:
+                if self.config.max_files > 0 and len(infos) > self.config.max_files:
                     raise ProjectIntakeError(
                         f"Archive contains more than {self.config.max_files} entries"
                     )
                 for info in infos:
                     parts = _validate_member(info, seen_names)
                     declared_uncompressed += max(0, int(info.file_size))
-                    if declared_uncompressed > self.config.max_uncompressed_bytes:
+                    if (
+                        self.config.max_uncompressed_bytes > 0
+                        and declared_uncompressed > self.config.max_uncompressed_bytes
+                    ):
                         raise ProjectIntakeError(
                             "Archive uncompressed size exceeds the configured limit"
                         )
@@ -352,7 +358,10 @@ class ProjectStore:
                                 if not chunk:
                                     break
                                 written_uncompressed += len(chunk)
-                                if written_uncompressed > self.config.max_uncompressed_bytes:
+                                if (
+                                    self.config.max_uncompressed_bytes > 0
+                                    and written_uncompressed > self.config.max_uncompressed_bytes
+                                ):
                                     raise ProjectIntakeError(
                                         "Archive extracted size exceeds the configured limit"
                                     )

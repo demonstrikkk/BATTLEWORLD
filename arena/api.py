@@ -117,11 +117,14 @@ def create_app(service: ArenaService | None = None) -> FastAPI:
     @app.post("/api/projects", status_code=201, tags=["projects"])
     async def submit_project(file: UploadFile = File(...)) -> dict[str, Any]:
         limit = arena_service.store.config.max_archive_bytes
-        data = await file.read(limit + 1)
-        if len(data) > limit:
-            raise ProjectIntakeError(
-                f"Uploaded archive exceeds the {limit}-byte limit"
-            )
+        if limit > 0:
+            data = await file.read(limit + 1)
+            if len(data) > limit:
+                raise ProjectIntakeError(
+                    f"Uploaded archive exceeds the {limit}-byte limit"
+                )
+        else:
+            data = await file.read()
         project = await run_in_threadpool(
             arena_service.submit_project,
             file.filename,

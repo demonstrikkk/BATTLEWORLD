@@ -32,7 +32,7 @@ logger = logging.getLogger(__name__)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_BASE_URL = "https://api.futureagi.com"
-DEFAULT_MAX_TOKENS = 16384
+DEFAULT_MAX_TOKENS = 4096
 DEFAULT_TIMEOUT_SECONDS = 30.0
 RUN_TIMEOUT_SECONDS = 120.0
 POLL_INTERVAL_SECONDS = 1.5
